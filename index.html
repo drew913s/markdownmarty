@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Markdown Marty — the markdown language model</title>
+<meta name="description" content="Markdown is the model. Zero LLM at inference. A deterministic runtime that walks markdown files — no GPU, no embeddings, no API calls, every word traceable to a file on disk.">
+
+<meta property="og:title" content="Markdown Marty — the markdown language model"/>
+<meta property="og:description" content="Markdown is the model. Zero LLM at inference. Every word traceable to a file on disk."/>
+<meta property="og:type" content="website"/>
+<meta property="og:url" content="https://markdownmarty.com"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="theme-color" content="#FF00AA"/>
+
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'&gt;&lt;rect x='84' y='84' width='88' height='88' rx='20' fill='%23FF00AA'/&gt;&lt;circle cx='108' cy='135' r='7.5' fill='%23000'/&gt;&lt;circle cx='148' cy='135' r='7.5' fill='%23000'/&gt;&lt;path d='M 110 154 Q 128 168 146 154' stroke='%23000' stroke-width='5' fill='none' stroke-linecap='round'/&gt;&lt;/svg&gt;"/>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg: #050010;
+    --bg-deep: #000000;
+    --bg-card: rgba(255, 255, 255, 0.025);
+    --bg-card-hover: rgba(255, 255, 255, 0.05);
+    --magenta: #FF00AA;
+    --magenta-bright: #FF2DD4;
+    --magenta-deep: #9B00FF;
+    --cyan: #00E5FF;
+    --cyan-bright: #7AFCFF;
+    --yellow: #FFEE00;
+    --lime: #39FF14;
+    --text: #ECECF0;
+    --text-secondary: #B0B0C0;
+    --text-dim: #6B7280;
+    --border: rgba(255, 255, 255, 0.08);
+    --border-magenta: rgba(255, 0, 170, 0.35);
+    --border-cyan: rgba(0, 229, 255, 0.3);
+    --shadow-magenta: 0 0 40px rgba(255, 0, 170, 0.3), 0 0 80px rgba(255, 0, 170, 0.15);
+    --shadow-cyan: 0 0 30px rgba(0, 229, 255, 0.25);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { background: var(--bg-deep); color: var(--text); font-family: 'DM Sans', system-ui, sans-serif; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+
+  body {
+    background:
+      radial-gradient(ellipse at top, rgba(155, 0, 255, 0.22) 0%, transparent 55%),
+      radial-gradient(ellipse at bottom right, rgba(0, 229, 255, 0.12) 0%, transparent 50%),
+      radial-gradient(ellipse at bottom left, rgba(255, 0, 170, 0.10) 0%, transparent 50%),
+      linear-gradient(180deg, #050010 0%, #000000 100%);
+    background-attachment: fixed;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background — subtle synthwave horizon */
+  body::before {
+    content: "";
+    position: fixed; inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 0, 170, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0, 229, 255, 0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at center, black 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container { max-width: 1180px; margin: 0 auto; padding: 0 28px; position: relative; z-index: 1; }
+
+  /* Header */
+  header { padding: 28px 0 0; }
+  .nav { display: flex; align-items: center; justify-content: space-between; }
+  .nav-brand { display: flex; align-items: center; gap: 12px; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+  .nav-brand-mark { width: 36px; height: 36px; filter: drop-shadow(0 0 8px rgba(255, 0, 170, 0.5)); }
+  .nav-links { display: flex; gap: 28px; font-family: 'DM Sans', sans-serif; font-size: 14px; }
+  .nav-links a { color: var(--text-secondary); text-decoration: none; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--cyan-bright); }
+
+  /* Hero */
+  .hero { padding: 80px 0 120px; text-align: center; position: relative; }
+  .hero-logo { width: 220px; height: 220px; margin: 0 auto 40px; filter: drop-shadow(0 0 50px rgba(255, 0, 170, 0.55)); animation: float 8s ease-in-out infinite; }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+
+  .hero-eyebrow { display: inline-block; font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cyan); padding: 6px 14px; border: 1px solid var(--border-cyan); border-radius: 100px; margin-bottom: 28px; box-shadow: var(--shadow-cyan); }
+  .hero h1 { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: clamp(48px, 9vw, 104px); line-height: 0.95; letter-spacing: -0.04em; margin-bottom: 24px; }
+  .hero h1 .gradient { background: linear-gradient(180deg, #FF2DD4 0%, #FF00AA 50%, #9B00FF 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 24px rgba(255, 0, 170, 0.35)); }
+  .hero .tagline { font-family: 'Outfit', sans-serif; font-weight: 500; font-size: clamp(20px, 3vw, 28px); color: var(--text); margin-bottom: 18px; letter-spacing: -0.01em; }
+  .hero .tagline .cyan { color: var(--cyan-bright); }
+  .hero .tagline .magenta { color: var(--magenta-bright); }
+  .hero .subtitle { color: var(--text-secondary); font-size: 17px; max-width: 620px; margin: 0 auto 48px; line-height: 1.6; }
+  .hero-actions { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 14px 26px; border-radius: 12px; font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 15px; text-decoration: none; transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1); border: 1.5px solid transparent; cursor: pointer; }
+  .btn-primary { background: linear-gradient(135deg, var(--magenta), var(--magenta-deep)); color: white; box-shadow: var(--shadow-magenta); }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 0 60px rgba(255, 0, 170, 0.5), 0 0 100px rgba(255, 0, 170, 0.2); }
+  .btn-secondary { background: transparent; color: var(--cyan-bright); border-color: var(--border-cyan); }
+  .btn-secondary:hover { border-color: var(--cyan); color: var(--cyan); box-shadow: var(--shadow-cyan); transform: translateY(-2px); }
+  .btn-arrow { display: inline-block; transition: transform 0.2s; }
+  .btn:hover .btn-arrow { transform: translateX(3px); }
+
+  /* Manifesto strip */
+  .manifesto { padding: 80px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); background: rgba(255, 255, 255, 0.012); }
+  .manifesto-inner { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 40px 28px; }
+  .stat { }
+  .stat-value { font-family: 'Outfit', sans-serif; font-weight: 800; font-size: 48px; line-height: 1; letter-spacing: -0.03em; background: linear-gradient(135deg, var(--cyan-bright), var(--cyan)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 8px; }
+  .stat-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-dim); }
+  .stat-detail { color: var(--text-secondary); font-size: 14px; margin-top: 6px; }
+
+  /* Products */
+  .products { padding: 120px 0; }
+  .section-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--magenta-bright); margin-bottom: 14px; }
+  .section-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: clamp(32px, 5vw, 48px); line-height: 1.05; letter-spacing: -0.03em; margin-bottom: 16px; }
+  .section-subtitle { color: var(--text-secondary); font-size: 17px; max-width: 600px; margin-bottom: 56px; line-height: 1.6; }
+
+  .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; }
+  .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 18px; padding: 32px; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); position: relative; overflow: hidden; text-decoration: none; color: inherit; display: flex; flex-direction: column; }
+  .card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--border-magenta), transparent); opacity: 0; transition: opacity 0.3s; }
+  .card:hover { background: var(--bg-card-hover); border-color: var(--border-magenta); transform: translateY(-4px); box-shadow: 0 12px 50px rgba(255, 0, 170, 0.12); }
+  .card:hover::before { opacity: 1; }
+  .card-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); margin-bottom: 16px; }
+  .card-title { font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 24px; letter-spacing: -0.02em; margin-bottom: 12px; }
+  .card-desc { color: var(--text-secondary); font-size: 15px; line-height: 1.6; margin-bottom: 24px; flex: 1; }
+  .card-arrow { color: var(--magenta-bright); font-family: 'JetBrains Mono', monospace; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; transition: transform 0.2s; }
+  .card:hover .card-arrow { transform: translateX(4px); color: var(--cyan-bright); }
+  .card-mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--text-dim); margin-bottom: 16px; }
+
+  /* Contract */
+  .contract { padding: 120px 0; border-top: 1px solid var(--border); }
+  .contract-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; margin-top: 40px; }
+  .check { display: flex; gap: 14px; align-items: flex-start; padding: 20px; background: rgba(0, 229, 255, 0.03); border: 1px solid rgba(0, 229, 255, 0.12); border-radius: 12px; }
+  .check-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; font-weight: 700; color: var(--cyan); background: rgba(0, 229, 255, 0.1); border-radius: 6px; padding: 4px 8px; min-width: 28px; text-align: center; }
+  .check-text { font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+  .check-text code { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--magenta-bright); background: rgba(255, 0, 170, 0.08); padding: 1px 5px; border-radius: 4px; }
+
+  /* Footer */
+  footer { padding: 60px 0 40px; border-top: 1px solid var(--border); margin-top: 80px; }
+  .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; }
+  .footer-brand { display: flex; align-items: center; gap: 12px; font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 14px; color: var(--text-secondary); }
+  .footer-brand img { width: 28px; height: 28px; }
+  .footer-meta { color: var(--text-dim); font-size: 13px; font-family: 'JetBrains Mono', monospace; }
+  .footer-meta a { color: var(--text-secondary); text-decoration: none; }
+  .footer-meta a:hover { color: var(--cyan); }
+</style>
+</head>
+<body>
+
+<!-- Inline Marty SVG defs (reused throughout) -->
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="m-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FF2DD4"/><stop offset="60%" stop-color="#FF00AA"/><stop offset="100%" stop-color="#9B00FF"/>
+    </linearGradient>
+    <linearGradient id="m-brk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#7AFCFF"/><stop offset="50%" stop-color="#00E5FF"/><stop offset="100%" stop-color="#00B8D4"/>
+    </linearGradient>
+    <symbol id="marty" viewBox="0 0 256 256">
+      <g fill="url(#m-brk)">
+        <rect x="32" y="68" width="9" height="120" rx="3"/><rect x="32" y="68" width="28" height="9" rx="3"/><rect x="32" y="179" width="28" height="9" rx="3"/>
+        <rect x="52" y="80" width="7" height="96" rx="3"/><rect x="52" y="80" width="22" height="7" rx="3"/><rect x="52" y="169" width="22" height="7" rx="3"/>
+        <rect x="197" y="80" width="7" height="96" rx="3"/><rect x="182" y="80" width="22" height="7" rx="3"/><rect x="182" y="169" width="22" height="7" rx="3"/>
+        <rect x="215" y="68" width="9" height="120" rx="3"/><rect x="196" y="68" width="28" height="9" rx="3"/><rect x="196" y="179" width="28" height="9" rx="3"/>
+      </g>
+      <rect x="84" y="84" width="88" height="88" rx="20" fill="url(#m-body)"/>
+      <rect x="90" y="90" width="76" height="6" rx="3" fill="#7AFCFF" opacity="0.85"/>
+      <g fill="#FFEE00">
+        <rect x="115" y="100" width="3.5" height="13" rx="1.5" transform="rotate(-10 116.75 106.5)"/>
+        <rect x="127" y="100" width="3.5" height="13" rx="1.5" transform="rotate(-10 128.75 106.5)"/>
+        <rect x="110" y="104" width="26" height="3" rx="1.5"/><rect x="110" y="109" width="26" height="3" rx="1.5"/>
+      </g>
+      <circle cx="108" cy="135" r="7.5" fill="#0a000f"/><circle cx="148" cy="135" r="7.5" fill="#0a000f"/>
+      <circle cx="110" cy="132" r="2.4" fill="#39FF14"/><circle cx="150" cy="132" r="2.4" fill="#39FF14"/>
+      <path d="M 110 154 Q 128 168 146 154" stroke="#00E5FF" stroke-width="5" fill="none" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<header>
+  <div class="container nav">
+    <div class="nav-brand">
+      <svg class="nav-brand-mark"><use href="#marty"/></svg>
+      Markdown Marty
+    </div>
+    <nav class="nav-links">
+      <a href="#products">Products</a>
+      <a href="#contract">Contract</a>
+      <a href="https://github.com/drew913s/MarkdownLanguageModel">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container">
+    <svg class="hero-logo"><use href="#marty"/></svg>
+    <div class="hero-eyebrow">// the markdown language model</div>
+    <h1><span class="gradient">Markdown Marty</span></h1>
+    <p class="tagline">Markdown is <span class="magenta">the model</span>. <span class="cyan">Zero LLM</span> at inference.</p>
+    <p class="subtitle">A runtime that walks markdown files — no neural net, no GPU, no embeddings, no API calls — and composes responses from cited files on disk. Hallucination is not a UX problem to mitigate. It is a category that does not exist.</p>
+    <div class="hero-actions">
+      <a class="btn btn-primary" href="https://github.com/drew913s/MarkdownLanguageModel">
+        Read the framework <span class="btn-arrow">→</span>
+      </a>
+      <a class="btn btn-secondary" href="https://github.com/drew913s/BibleGenius">
+        See it on 31,100 verses <span class="btn-arrow">→</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="manifesto">
+  <div class="container manifesto-inner">
+    <div class="stat">
+      <div class="stat-value">0</div>
+      <div class="stat-label">LLM calls at inference</div>
+      <div class="stat-detail">The runtime imports no model library. Enforced by static tests.</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">6</div>
+      <div class="stat-label">Architectural lie detectors</div>
+      <div class="stat-detail">No imports. No embeddings. No subprocess. Cited files exist. Deleting changes behavior. The API serves provenance.</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">~30ms</div>
+      <div class="stat-label">Per-query latency</div>
+      <div class="stat-detail">Cold cache. ~2ms warm. Bible-scale corpus on a laptop, no GPU.</div>
+    </div>
+    <div class="stat">
+      <div class="stat-value">100%</div>
+      <div class="stat-label">Audit traceability</div>
+      <div class="stat-detail">Every word in every response cites the markdown file it came from. Delete the file, the answer changes.</div>
+    </div>
+  </div>
+</section>
+
+<section class="products" id="products">
+  <div class="container">
+    <div class="section-label">// products in the marty family</div>
+    <h2 class="section-title">One framework. Many domains.</h2>
+    <p class="section-subtitle">If the knowledge in your domain is structured enough to write down, it is structured enough to live in markdown — and Marty can walk it.</p>
+
+    <div class="card-grid">
+      <a class="card" href="https://github.com/drew913s/MarkdownLanguageModel">
+        <div class="card-eyebrow">framework · open source</div>
+        <div class="card-title">Markdown Language Model</div>
+        <div class="card-desc">The runtime. ~700 lines of Python. Loads markdown nodes, walks them by pattern matching, composes responses by template substitution. Six tests enforce the architectural contract.</div>
+        <div class="card-mono">github.com/drew913s/MarkdownLanguageModel</div>
+        <div class="card-arrow">→ Read the source</div>
+      </a>
+
+      <a class="card" href="https://github.com/drew913s/BibleGenius">
+        <div class="card-eyebrow">product · first reference</div>
+        <div class="card-title">Bible Genius</div>
+        <div class="card-desc">The complete King James Bible served as a Marty graph. 31,100 verses as markdown nodes, 66 book indices, 30 topic clusters. Zero hallucination because there is no inference — only retrieval and template substitution.</div>
+        <div class="card-mono">github.com/drew913s/BibleGenius</div>
+        <div class="card-arrow">→ Explore the demo</div>
+      </a>
+
+      <div class="card" style="cursor: default; opacity: 0.6;">
+        <div class="card-eyebrow">coming soon</div>
+        <div class="card-title">Your domain here</div>
+        <div class="card-desc">Drug interaction reference. Building code lookup. Mechanical service manuals. Case law citation. Any structured-knowledge domain where hallucination is unacceptable. Marty is a category, not a project.</div>
+        <div class="card-mono">// fork the framework</div>
+        <div class="card-arrow" style="color: var(--text-dim);">[[ next ]]</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="contract" id="contract">
+  <div class="container">
+    <div class="section-label">// the architectural contract</div>
+    <h2 class="section-title">Six tests. If any fails, the architecture is a lie.</h2>
+    <p class="section-subtitle">Most "we don't use an LLM at runtime" claims rot the moment someone adds a fallback. Marty's claim is enforced by tests that run in CI — not by promises in a README.</p>
+
+    <div class="contract-list">
+      <div class="check">
+        <span class="check-num">01</span>
+        <span class="check-text"><strong>No LLM imports.</strong> The runtime's Python imports must come from a stdlib + framework allowlist. Anything else fails the test.</span>
+      </div>
+      <div class="check">
+        <span class="check-num">02</span>
+        <span class="check-text"><strong>No embedding or vector calls.</strong> No <code>.encode()</code>, <code>cosine_similarity</code>, <code>faiss</code>, <code>chroma</code>, or any of their cousins.</span>
+      </div>
+      <div class="check">
+        <span class="check-num">03</span>
+        <span class="check-text"><strong>No subprocess.</strong> The runtime cannot shell out. Models can't sneak back in through a binary.</span>
+      </div>
+      <div class="check">
+        <span class="check-num">04</span>
+        <span class="check-text"><strong>Every response cites real files.</strong> Provenance is a list of paths. Each path must exist on disk inside <code>corpus/</code> or <code>orchestration/</code>.</span>
+      </div>
+      <div class="check">
+        <span class="check-num">05</span>
+        <span class="check-text"><strong>Deleting a file changes behavior.</strong> If you can rip a node out of the corpus and the output is identical, the corpus wasn't load-bearing.</span>
+      </div>
+      <div class="check">
+        <span class="check-num">06</span>
+        <span class="check-text"><strong>The HTTP API serves provenance.</strong> Every API response includes the cited corpus files alongside the answer.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container footer-inner">
+    <div class="footer-brand">
+      <svg><use href="#marty"/></svg>
+      Markdown Marty
+    </div>
+    <div class="footer-meta">
+      © 2026 <a href="https://rocktalk.holdings">Rocktalk Holdings LLC</a> · Apache 2.0 · built without a model
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
